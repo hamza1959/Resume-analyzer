@@ -3,4 +3,5 @@ uvicorn
 python-multipart
 httpx
 pypdf
+python-docx
 python-dotenv

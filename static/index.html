@@ -6,79 +6,184 @@
 <title>Resume Analyzer</title>
 <style>
   :root {
-    --bg: #0f1117; --card: #171a24; --border: #2a2e3d;
-    --text: #e8eaf2; --muted: #9aa2b8; --accent: #7c5cff;
+    --bg: #07080d; --card: #12141f; --border: #262a3a;
+    --text: #e8eaf2; --muted: #9aa2b8; --accent: #7c5cff; --accent2: #19c8c8;
+    --bad: #ff5c7a; --warn: #ffb84d; --good: #2ee6a6;
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-    background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; padding: 24px;
+    margin: 0; min-height: 100vh; display: flex; align-items: flex-start; justify-content: center;
+    background: radial-gradient(900px 600px at 15% -10%, #1c1f3a55 0%, transparent 60%), var(--bg);
+    color: var(--text); font-family: 'Inter', system-ui, sans-serif; padding: 48px 20px;
   }
+  .wrap { width: 100%; max-width: 720px; }
+  h1 { margin: 0 0 6px; font-size: 1.9rem; font-weight: 800; }
+  p.sub { color: var(--muted); margin: 0 0 28px; }
+
   .card {
-    width: 100%; max-width: 640px; background: var(--card); border: 1px solid var(--border);
-    border-radius: 16px; padding: 32px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 18px; padding: 28px;
   }
-  h1 { margin: 0 0 8px; font-size: 1.6rem; }
-  p.sub { color: var(--muted); margin: 0 0 24px; }
+
   .drop {
-    border: 2px dashed var(--border); border-radius: 12px; padding: 28px; text-align: center;
-    cursor: pointer; color: var(--muted);
+    border: 2px dashed var(--border); border-radius: 14px; padding: 36px 20px; text-align: center;
+    cursor: pointer; transition: border-color 0.2s, background 0.2s;
   }
-  .drop:hover { border-color: var(--accent); }
+  .drop.drag { border-color: var(--accent); background: rgba(124, 92, 255, 0.06); }
+  .drop .icon { font-size: 2rem; margin-bottom: 10px; }
+  .drop .primary { font-weight: 600; }
+  .drop .hint { color: var(--muted); font-size: 0.85rem; margin-top: 6px; }
   input[type=file] { display: none; }
-  button {
-    margin-top: 16px; width: 100%; padding: 12px; border: none; border-radius: 10px;
-    background: var(--accent); color: white; font-weight: 600; font-size: 1rem; cursor: pointer;
+
+  .file-chip {
+    display: none; align-items: center; justify-content: space-between; gap: 10px;
+    margin-top: 14px; padding: 10px 14px; border-radius: 10px;
+    background: rgba(255,255,255,0.04); border: 1px solid var(--border); font-size: 0.9rem;
   }
-  button:disabled { opacity: 0.5; cursor: default; }
-  .section { margin-top: 24px; }
-  .section h2 { font-size: 1rem; color: var(--accent); margin-bottom: 8px; }
-  .score { font-size: 2.4rem; font-weight: 800; }
-  ul { margin: 0; padding-left: 20px; color: var(--muted); }
-  li { margin-bottom: 6px; }
-  .error { color: #ff6b6b; margin-top: 16px; }
+  .file-chip.show { display: flex; }
+  .file-chip button { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 1rem; }
+
+  button.primary {
+    margin-top: 16px; width: 100%; padding: 13px; border: none; border-radius: 10px;
+    background: linear-gradient(120deg, var(--accent), var(--accent2)); color: white;
+    font-weight: 700; font-size: 0.98rem; cursor: pointer; transition: transform 0.2s;
+  }
+  button.primary:hover:not(:disabled) { transform: translateY(-2px); }
+  button.primary:disabled { opacity: 0.4; cursor: default; transform: none; }
+
+  .error { color: var(--bad); margin-top: 14px; font-size: 0.9rem; }
   .hidden { display: none; }
+
+  .results { margin-top: 28px; }
+  .score-row { display: flex; align-items: center; gap: 24px; padding: 8px 0 24px; }
+  .score-num { font-size: 2.6rem; font-weight: 800; }
+  .score-label { color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; }
+
+  .section { margin-bottom: 18px; }
+  .section h2 {
+    font-size: 0.9rem; color: var(--muted); text-transform: uppercase; letter-spacing: 1px;
+    margin: 0 0 10px; display: flex; align-items: center; gap: 8px;
+  }
+  ul.items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  ul.items li {
+    padding: 10px 14px; border-radius: 10px; background: rgba(255,255,255,0.03);
+    border: 1px solid var(--border); font-size: 0.92rem; color: var(--text);
+  }
+  ul.items.empty::after { content: "None found"; color: var(--muted); font-style: italic; font-size: 0.9rem; }
+
+  #downloadBtn {
+    margin-top: 8px; background: none; border: 1px solid var(--border); color: var(--text);
+    padding: 10px 16px; border-radius: 10px; cursor: pointer; font-size: 0.88rem;
+  }
+  #downloadBtn:hover { border-color: var(--accent2); }
 </style>
 </head>
 <body>
-  <div class="card">
+  <div class="wrap">
     <h1>Resume Analyzer</h1>
-    <p class="sub">Upload a PDF resume, get an ATS score and concrete feedback.</p>
+    <p class="sub">Upload a resume, get an ATS score and concrete feedback in seconds.</p>
 
-    <label class="drop" id="dropLabel">
-      <span id="fileName">Click to choose a PDF</span>
-      <input type="file" id="fileInput" accept="application/pdf" />
-    </label>
-    <button id="analyzeBtn" disabled>Analyze</button>
-
-    <div id="error" class="error hidden"></div>
-
-    <div id="results" class="hidden">
-      <div class="section">
-        <h2>ATS Score</h2>
-        <div class="score"><span id="atsScore"></span>/100</div>
+    <div class="card">
+      <label class="drop" id="drop">
+        <div class="icon">📄</div>
+        <div class="primary">Drop your resume here, or click to browse</div>
+        <div class="hint">PDF or DOCX</div>
+        <input type="file" id="fileInput" accept=".pdf,.docx" />
+      </label>
+      <div class="file-chip" id="fileChip">
+        <span id="fileName"></span>
+        <button id="clearFile" title="Remove">✕</button>
       </div>
-      <div class="section"><h2>Missing Skills</h2><ul id="missingSkills"></ul></div>
-      <div class="section"><h2>Grammar Issues</h2><ul id="grammarIssues"></ul></div>
-      <div class="section"><h2>Suggested Improvements</h2><ul id="improvements"></ul></div>
-      <div class="section"><h2>Likely Interview Questions</h2><ul id="interviewQuestions"></ul></div>
+      <button class="primary" id="analyzeBtn" disabled>Analyze Resume</button>
+      <div id="error" class="error hidden"></div>
+    </div>
+
+    <div id="results" class="results hidden">
+      <div class="card">
+        <div class="score-row">
+          <svg id="gauge" width="90" height="90" viewBox="0 0 90 90">
+            <circle cx="45" cy="45" r="38" fill="none" stroke="var(--border)" stroke-width="8" />
+            <circle id="gaugeFill" cx="45" cy="45" r="38" fill="none" stroke-width="8"
+                    stroke-linecap="round" transform="rotate(-90 45 45)" />
+          </svg>
+          <div>
+            <div class="score-num" id="atsScore">0</div>
+            <div class="score-label">ATS Score / 100</div>
+          </div>
+        </div>
+
+        <div class="section">
+          <h2>🧩 Missing Skills</h2>
+          <ul class="items" id="missingSkills"></ul>
+        </div>
+        <div class="section">
+          <h2>✍️ Grammar Issues</h2>
+          <ul class="items" id="grammarIssues"></ul>
+        </div>
+        <div class="section">
+          <h2>🚀 Suggested Improvements</h2>
+          <ul class="items" id="improvements"></ul>
+        </div>
+        <div class="section">
+          <h2>🎤 Likely Interview Questions</h2>
+          <ul class="items" id="interviewQuestions"></ul>
+        </div>
+
+        <button id="downloadBtn">⬇ Download Report</button>
+      </div>
     </div>
   </div>
 
 <script>
+const drop = document.getElementById('drop');
 const fileInput = document.getElementById('fileInput');
+const fileChip = document.getElementById('fileChip');
 const fileName = document.getElementById('fileName');
+const clearFile = document.getElementById('clearFile');
 const analyzeBtn = document.getElementById('analyzeBtn');
 const errorBox = document.getElementById('error');
 const results = document.getElementById('results');
+let lastReport = null;
 
-fileInput.addEventListener('change', () => {
-  fileName.textContent = fileInput.files[0]?.name || 'Click to choose a PDF';
-  analyzeBtn.disabled = !fileInput.files.length;
+function setFile(file) {
+  if (!file) return;
+  const dt = new DataTransfer();
+  dt.items.add(file);
+  fileInput.files = dt.files;
+  fileName.textContent = `${file.name} (${(file.size / 1024).toFixed(0)} KB)`;
+  fileChip.classList.add('show');
+  analyzeBtn.disabled = false;
+}
+
+fileInput.addEventListener('change', () => setFile(fileInput.files[0]));
+
+['dragenter', 'dragover'].forEach(evt =>
+  drop.addEventListener(evt, (e) => { e.preventDefault(); drop.classList.add('drag'); })
+);
+['dragleave', 'drop'].forEach(evt =>
+  drop.addEventListener(evt, (e) => { e.preventDefault(); drop.classList.remove('drag'); })
+);
+drop.addEventListener('drop', (e) => setFile(e.dataTransfer.files[0]));
+
+clearFile.addEventListener('click', (e) => {
+  e.preventDefault();
+  fileInput.value = '';
+  fileChip.classList.remove('show');
+  analyzeBtn.disabled = true;
 });
 
 function fillList(id, items) {
-  document.getElementById(id).innerHTML = (items || []).map(i => `<li>${i}</li>`).join('');
+  const el = document.getElementById(id);
+  el.innerHTML = (items || []).map(i => `<li>${i}</li>`).join('');
+  el.classList.toggle('empty', !items || items.length === 0);
+}
+
+function setGauge(score) {
+  const circle = document.getElementById('gaugeFill');
+  const circumference = 2 * Math.PI * 38;
+  circle.style.strokeDasharray = circumference;
+  circle.style.strokeDashoffset = circumference * (1 - score / 100);
+  circle.style.stroke = score >= 75 ? 'var(--good)' : score >= 50 ? 'var(--warn)' : 'var(--bad)';
+  document.getElementById('atsScore').textContent = score;
 }
 
 analyzeBtn.addEventListener('click', async () => {
@@ -92,22 +197,44 @@ analyzeBtn.addEventListener('click', async () => {
 
   try {
     const res = await fetch('/analyze', { method: 'POST', body: form });
-    if (!res.ok) throw new Error((await res.json()).detail || 'analysis failed');
     const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'analysis failed');
 
-    document.getElementById('atsScore').textContent = data.ats_score;
+    setGauge(data.ats_score);
     fillList('missingSkills', data.missing_skills);
     fillList('grammarIssues', data.grammar_issues);
     fillList('improvements', data.improvements);
     fillList('interviewQuestions', data.interview_questions);
     results.classList.remove('hidden');
+    lastReport = data;
   } catch (e) {
     errorBox.textContent = e.message;
     errorBox.classList.remove('hidden');
   } finally {
     analyzeBtn.disabled = false;
-    analyzeBtn.textContent = 'Analyze';
+    analyzeBtn.textContent = 'Analyze Resume';
   }
+});
+
+document.getElementById('downloadBtn').addEventListener('click', () => {
+  if (!lastReport) return;
+  const lines = [
+    `Resume Analysis Report`,
+    `ATS Score: ${lastReport.ats_score}/100`,
+    ``,
+    `Missing Skills:`, ...lastReport.missing_skills.map(s => `- ${s}`),
+    ``,
+    `Grammar Issues:`, ...lastReport.grammar_issues.map(s => `- ${s}`),
+    ``,
+    `Suggested Improvements:`, ...lastReport.improvements.map(s => `- ${s}`),
+    ``,
+    `Likely Interview Questions:`, ...lastReport.interview_questions.map(s => `- ${s}`),
+  ];
+  const blob = new Blob([lines.join('\n')], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'resume-analysis.txt';
+  a.click();
 });
 </script>
 </body>

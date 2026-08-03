@@ -1,13 +1,13 @@
 import io
 import json
 import os
+from pathlib import Path
 
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pypdf import PdfReader
 
 load_dotenv()
 
@@ -31,30 +31,48 @@ Resume:
 {resume_text}
 """
 
+SUPPORTED_TYPES = {
+    "application/pdf": "pdf",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+}
+
 
 @app.get("/")
 def home():
     return FileResponse("static/index.html")
 
 
-def extract_text(data: bytes) -> str:
+@app.get("/health")
+def health():
+    return {"status": "ok", "groq_configured": bool(GROQ_API_KEY)}
+
+
+def extract_pdf(data: bytes) -> str:
+    from pypdf import PdfReader
+
     reader = PdfReader(io.BytesIO(data))
     return "\n".join(p.extract_text() or "" for p in reader.pages)
 
 
-@app.post("/analyze")
-async def analyze(file: UploadFile = File(...)):
+def extract_docx(data: bytes) -> str:
+    from docx import Document
+
+    doc = Document(io.BytesIO(data))
+    return "\n".join(p.text for p in doc.paragraphs)
+
+
+def extract_text(data: bytes, content_type: str) -> str:
+    kind = SUPPORTED_TYPES.get(content_type)
+    if kind == "pdf":
+        return extract_pdf(data)
+    if kind == "docx":
+        return extract_docx(data)
+    raise HTTPException(400, "upload a PDF or DOCX resume")
+
+
+async def call_groq(prompt: str) -> dict:
     if not GROQ_API_KEY:
         raise HTTPException(500, "GROQ_API_KEY not set")
-    if file.content_type != "application/pdf":
-        raise HTTPException(400, "upload a PDF")
-
-    text = extract_text(await file.read())
-    if len(text.strip()) < 50:
-        raise HTTPException(400, "couldn't read enough text from this PDF")
-
-    # keep prompt small, a resume rarely needs more than this
-    prompt = PROMPT.format(resume_text=text[:8000])
 
     async with httpx.AsyncClient(timeout=60) as client:
         resp = await client.post(
@@ -68,5 +86,17 @@ async def analyze(file: UploadFile = File(...)):
             },
         )
     resp.raise_for_status()
-    result = resp.json()["choices"][0]["message"]["content"]
-    return JSONResponse(json.loads(result))
+    content = resp.json()["choices"][0]["message"]["content"]
+    return json.loads(content)
+
+
+@app.post("/analyze")
+async def analyze(file: UploadFile = File(...)):
+    text = extract_text(await file.read(), file.content_type)
+    if len(text.strip()) < 50:
+        raise HTTPException(400, "couldn't read enough text from this file")
+
+    # keep prompt small, a resume rarely needs more than this
+    prompt = PROMPT.format(resume_text=text[:8000])
+    result = await call_groq(prompt)
+    return JSONResponse(result)
