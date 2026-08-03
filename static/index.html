@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Resume Analyzer</title>
+<style>
+  :root {
+    --bg: #0f1117; --card: #171a24; --border: #2a2e3d;
+    --text: #e8eaf2; --muted: #9aa2b8; --accent: #7c5cff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; padding: 24px;
+  }
+  .card {
+    width: 100%; max-width: 640px; background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 32px;
+  }
+  h1 { margin: 0 0 8px; font-size: 1.6rem; }
+  p.sub { color: var(--muted); margin: 0 0 24px; }
+  .drop {
+    border: 2px dashed var(--border); border-radius: 12px; padding: 28px; text-align: center;
+    cursor: pointer; color: var(--muted);
+  }
+  .drop:hover { border-color: var(--accent); }
+  input[type=file] { display: none; }
+  button {
+    margin-top: 16px; width: 100%; padding: 12px; border: none; border-radius: 10px;
+    background: var(--accent); color: white; font-weight: 600; font-size: 1rem; cursor: pointer;
+  }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .section { margin-top: 24px; }
+  .section h2 { font-size: 1rem; color: var(--accent); margin-bottom: 8px; }
+  .score { font-size: 2.4rem; font-weight: 800; }
+  ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  li { margin-bottom: 6px; }
+  .error { color: #ff6b6b; margin-top: 16px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>Resume Analyzer</h1>
+    <p class="sub">Upload a PDF resume, get an ATS score and concrete feedback.</p>
+
+    <label class="drop" id="dropLabel">
+      <span id="fileName">Click to choose a PDF</span>
+      <input type="file" id="fileInput" accept="application/pdf" />
+    </label>
+    <button id="analyzeBtn" disabled>Analyze</button>
+
+    <div id="error" class="error hidden"></div>
+
+    <div id="results" class="hidden">
+      <div class="section">
+        <h2>ATS Score</h2>
+        <div class="score"><span id="atsScore"></span>/100</div>
+      </div>
+      <div class="section"><h2>Missing Skills</h2><ul id="missingSkills"></ul></div>
+      <div class="section"><h2>Grammar Issues</h2><ul id="grammarIssues"></ul></div>
+      <div class="section"><h2>Suggested Improvements</h2><ul id="improvements"></ul></div>
+      <div class="section"><h2>Likely Interview Questions</h2><ul id="interviewQuestions"></ul></div>
+    </div>
+  </div>
+
+<script>
+const fileInput = document.getElementById('fileInput');
+const fileName = document.getElementById('fileName');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const errorBox = document.getElementById('error');
+const results = document.getElementById('results');
+
+fileInput.addEventListener('change', () => {
+  fileName.textContent = fileInput.files[0]?.name || 'Click to choose a PDF';
+  analyzeBtn.disabled = !fileInput.files.length;
+});
+
+function fillList(id, items) {
+  document.getElementById(id).innerHTML = (items || []).map(i => `<li>${i}</li>`).join('');
+}
+
+analyzeBtn.addEventListener('click', async () => {
+  errorBox.classList.add('hidden');
+  results.classList.add('hidden');
+  analyzeBtn.disabled = true;
+  analyzeBtn.textContent = 'Analyzing...';
+
+  const form = new FormData();
+  form.append('file', fileInput.files[0]);
+
+  try {
+    const res = await fetch('/analyze', { method: 'POST', body: form });
+    if (!res.ok) throw new Error((await res.json()).detail || 'analysis failed');
+    const data = await res.json();
+
+    document.getElementById('atsScore').textContent = data.ats_score;
+    fillList('missingSkills', data.missing_skills);
+    fillList('grammarIssues', data.grammar_issues);
+    fillList('improvements', data.improvements);
+    fillList('interviewQuestions', data.interview_questions);
+    results.classList.remove('hidden');
+  } catch (e) {
+    errorBox.textContent = e.message;
+    errorBox.classList.remove('hidden');
+  } finally {
+    analyzeBtn.disabled = false;
+    analyzeBtn.textContent = 'Analyze';
+  }
+});
+</script>
+</body>
+</html>
